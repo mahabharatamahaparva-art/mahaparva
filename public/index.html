@@ -13,13 +13,13 @@
       <h1 class="text-3xl md:text-4xl font-bold text-amber-900 tracking-wide">
         ಮಹಾಭಾರತ ಮಹಾಪರ್ವ
       </h1>
-      <p class="text-sm text-gray-600 mt-1">Student Attendance &amp; Entry Portal</p>
+      <p class="text-sm text-gray-600 mt-1">Student &amp; Staff Attendance Portal</p>
     </div>
 
     <!-- Entry / Edit Form -->
     <div id="formCard" class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-8 transition-colors">
       <div class="flex justify-between items-center mb-4">
-        <h2 id="formTitle" class="text-lg font-semibold text-gray-800">New Student Entry</h2>
+        <h2 id="formTitle" class="text-lg font-semibold text-gray-800">New Entry</h2>
         <span id="editingBadge" class="hidden px-2.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 rounded-full">
           Editing Mode
         </span>
@@ -28,20 +28,42 @@
       <form id="studentForm" class="space-y-4">
         <input type="hidden" id="editIdInput" value="" />
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Student Name</label>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="relative">
+            <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
             <input
               type="text"
               id="nameInput"
               required
-              placeholder="e.g., Rahul Sharma"
+              autocomplete="off"
+              placeholder="e.g., Pratheek"
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <!-- Live Matching Names Dropdown Box -->
+            <div
+              id="nameMatchDropdown"
+              class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-amber-300 rounded-lg shadow-lg max-h-56 overflow-y-auto"
+            >
+              <div class="px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-xs font-semibold text-amber-900">
+                Matching Existing Names
+              </div>
+              <ul id="nameMatchList" class="divide-y divide-gray-100 text-sm"></ul>
+            </div>
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Class</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <select
+              id="roleInput"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="student" selected>Student</option>
+              <option value="staff">Staff</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Class / Dept</label>
             <input
               type="text"
               id="classInput"
@@ -67,10 +89,10 @@
           <label for="attendedInput" class="text-sm font-medium text-gray-700">Attended</label>
         </div>
 
-        <!-- Duplicate Alert Box -->
+        <!-- Duplicate Confirmation Box on Submit -->
         <div id="duplicateBox" class="hidden p-4 bg-amber-50 border border-amber-300 rounded-lg space-y-3">
           <p class="text-sm font-semibold text-amber-900">
-            Duplicate name found! Select an existing record to mark as Attended, or click &quot;Add Anyway&quot;:
+            Similar/duplicate name found! Select an existing record to mark as Attended, or click &quot;Add Anyway&quot;:
           </p>
           <ul id="duplicateList" class="space-y-2"></ul>
         </div>
@@ -81,7 +103,7 @@
             id="submitBtn"
             class="px-5 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700"
           >
-            Save Student
+            Save Entry
           </button>
           <button
             type="button"
@@ -97,7 +119,7 @@
     <!-- Roster Table -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
       <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-        <h2 class="font-semibold text-gray-800">Recorded Students</h2>
+        <h2 class="font-semibold text-gray-800">Recorded Entries</h2>
         <span id="totalCount" class="text-sm text-gray-500">Total: 0</span>
       </div>
       <div class="overflow-x-auto">
@@ -105,7 +127,8 @@
           <thead>
             <tr class="bg-gray-50 text-gray-600 text-xs uppercase border-b">
               <th class="py-3 px-6">Name</th>
-              <th class="py-3 px-6">Class</th>
+              <th class="py-3 px-6">Type</th>
+              <th class="py-3 px-6">Class / Dept</th>
               <th class="py-3 px-6">Date &amp; Time</th>
               <th class="py-3 px-6">Status</th>
               <th class="py-3 px-6 text-right">Action</th>
@@ -124,9 +147,12 @@
     const form = document.getElementById('studentForm');
     const editIdInput = document.getElementById('editIdInput');
     const nameInput = document.getElementById('nameInput');
+    const roleInput = document.getElementById('roleInput');
     const classInput = document.getElementById('classInput');
     const dateTimeInput = document.getElementById('dateTimeInput');
     const attendedInput = document.getElementById('attendedInput');
+    const nameMatchDropdown = document.getElementById('nameMatchDropdown');
+    const nameMatchList = document.getElementById('nameMatchList');
     const duplicateBox = document.getElementById('duplicateBox');
     const duplicateList = document.getElementById('duplicateList');
     const submitBtn = document.getElementById('submitBtn');
@@ -136,15 +162,14 @@
 
     let allStudents = [];
     let verifiedDuplicateName = '';
+    let checkTimer = null;
 
-    // Helper: Get current local date & time in YYYY-MM-DDTHH:MM format
     function getCurrentLocalDateTime() {
       const now = new Date();
       now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
       return now.toISOString().slice(0, 16);
     }
 
-    // Helper: Format YYYY-MM-DDTHH:MM into readable date & time
     function formatDisplayDateTime(dtStr) {
       if (!dtStr) return '—';
       const d = new Date(dtStr);
@@ -159,20 +184,28 @@
       });
     }
 
-    // Load all students into table
     async function loadStudents() {
       const res = await fetch('/api/students');
       allStudents = await res.json();
       totalCount.textContent = `Total: ${allStudents.length}`;
 
       if (allStudents.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-gray-400">No students entered yet.</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-gray-400">No entries recorded yet.</td></tr>`;
         return;
       }
 
       tableBody.innerHTML = allStudents.map(s => `
         <tr class="hover:bg-gray-50">
           <td class="py-3 px-6 font-medium text-gray-900">${escapeHtml(s.name)}</td>
+          <td class="py-3 px-6">
+            <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium capitalize ${
+              s.role_type === 'staff'
+                ? 'bg-purple-100 text-purple-800'
+                : 'bg-blue-100 text-blue-800'
+            }">
+              ${escapeHtml(s.role_type || 'student')}
+            </span>
+          </td>
           <td class="py-3 px-6 text-gray-600">${escapeHtml(s.class_name)}</td>
           <td class="py-3 px-6 text-gray-500 text-xs">${formatDisplayDateTime(s.entry_time)}</td>
           <td class="py-3 px-6">
@@ -195,19 +228,95 @@
       `).join('');
     }
 
-    // Populate form to edit an existing student
+    // Live check as user types in Name field (e.g. "pratheek" -> shows "Pratheeksha")
+    nameInput.addEventListener('input', () => {
+      if (!editIdInput.value) {
+        verifiedDuplicateName = '';
+        duplicateBox.classList.add('hidden');
+        cancelBtn.classList.add('hidden');
+        submitBtn.textContent = 'Save Entry';
+      }
+
+      clearTimeout(checkTimer);
+      const query = nameInput.value.trim();
+      if (query.length < 2) {
+        nameMatchDropdown.classList.add('hidden');
+        return;
+      }
+
+      checkTimer = setTimeout(async () => {
+        const res = await fetch(`/api/students/check?name=${encodeURIComponent(query)}`);
+        const matches = await res.json();
+        renderNameDropdown(matches);
+      }, 180);
+    });
+
+    function renderNameDropdown(matches) {
+      if (!matches || matches.length === 0) {
+        nameMatchDropdown.classList.add('hidden');
+        return;
+      }
+
+      nameMatchList.innerHTML = matches.map(m => `
+        <li class="p-2.5 hover:bg-amber-50 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onclick="selectMatchedName(${m.id})"
+            class="text-left flex-1"
+          >
+            <div class="font-medium text-gray-900">
+              ${escapeHtml(m.name)}
+              <span class="ml-1 text-xs uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">${escapeHtml(m.role_type || 'student')}</span>
+            </div>
+            <div class="text-xs text-gray-500">
+              ${escapeHtml(m.class_name)} ·
+              <span class="${m.attended ? 'text-green-600 font-medium' : 'text-red-500'}">
+                ${m.attended ? 'Attended' : 'Absent'}
+              </span>
+            </div>
+          </button>
+          <button
+            type="button"
+            onclick="markExistingAttended(${m.id})"
+            class="px-2.5 py-1 bg-green-600 text-white rounded hover:bg-green-700 text-xs font-medium shrink-0"
+          >
+            Mark Attended
+          </button>
+        </li>
+      `).join('');
+
+      nameMatchDropdown.classList.remove('hidden');
+    }
+
+    function selectMatchedName(id) {
+      const match = allStudents.find(s => s.id === id);
+      nameMatchDropdown.classList.add('hidden');
+      if (!match) return;
+      nameInput.value = match.name;
+      roleInput.value = match.role_type || 'student';
+      classInput.value = match.class_name;
+    }
+
+    // Hide dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+      if (!nameInput.contains(e.target) && !nameMatchDropdown.contains(e.target)) {
+        nameMatchDropdown.classList.add('hidden');
+      }
+    });
+
     function startEdit(id) {
       const student = allStudents.find(s => s.id === id);
       if (!student) return;
 
+      nameMatchDropdown.classList.add('hidden');
       editIdInput.value = student.id;
       nameInput.value = student.name;
+      roleInput.value = student.role_type || 'student';
       classInput.value = student.class_name;
       dateTimeInput.value = student.entry_time || getCurrentLocalDateTime();
       attendedInput.checked = Boolean(student.attended);
 
-      // Switch UI to Edit Mode
-      formTitle.textContent = 'Edit Student Record';
+      formTitle.textContent = 'Edit Record';
       editingBadge.classList.remove('hidden');
       formCard.classList.add('border-amber-400', 'bg-amber-50/30');
       submitBtn.textContent = 'Update Record';
@@ -217,41 +326,33 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    // Reset duplicate warning if user edits name during new entry
-    nameInput.addEventListener('input', () => {
-      if (editIdInput.value) return;
-      verifiedDuplicateName = '';
-      duplicateBox.classList.add('hidden');
-      cancelBtn.classList.add('hidden');
-      submitBtn.textContent = 'Save Student';
-    });
-
     cancelBtn.addEventListener('click', resetForm);
 
-    // Handle form submission (Add or Update)
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      nameMatchDropdown.classList.add('hidden');
+
       const editId = editIdInput.value;
       const name = nameInput.value.trim();
+      const role_type = roleInput.value;
       const class_name = classInput.value.trim();
       const entry_time = dateTimeInput.value;
       const attended = attendedInput.checked;
 
       if (!name || !class_name) return;
 
-      // Case A: Updating an existing record
       if (editId) {
         await fetch(`/api/students/${editId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, class_name, attended, entry_time })
+          body: JSON.stringify({ name, class_name, role_type, attended, entry_time })
         });
         resetForm();
         loadStudents();
         return;
       }
 
-      // Case B: Adding a new record — check duplicates first
+      // Always check for duplicate/similar names before creating a new row
       if (verifiedDuplicateName.toLowerCase() !== name.toLowerCase()) {
         const res = await fetch(`/api/students/check?name=${encodeURIComponent(name)}`);
         const matches = await res.json();
@@ -263,11 +364,10 @@
         }
       }
 
-      // Insert new student
       await fetch('/api/students', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, class_name, attended, entry_time })
+        body: JSON.stringify({ name, class_name, role_type, attended, entry_time })
       });
 
       resetForm();
@@ -279,6 +379,7 @@
         <li class="flex items-center justify-between bg-white p-3 rounded border border-amber-200 text-sm">
           <div>
             <span class="font-semibold text-gray-900">${escapeHtml(m.name)}</span>
+            <span class="text-xs uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 ml-1">${escapeHtml(m.role_type || 'student')}</span>
             <span class="text-gray-500">(${escapeHtml(m.class_name)})</span> —
             <span class="${m.attended ? 'text-green-600 font-medium' : 'text-red-500'}">
               ${m.attended ? 'Already Attended' : 'Not Attended'}
@@ -296,10 +397,11 @@
 
       duplicateBox.classList.remove('hidden');
       cancelBtn.classList.remove('hidden');
-      submitBtn.textContent = 'Add Anyway as New Student';
+      submitBtn.textContent = 'Add Anyway as New Entry';
     }
 
     async function markExistingAttended(id) {
+      nameMatchDropdown.classList.add('hidden');
       await fetch(`/api/students/${id}/attend`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -315,16 +417,18 @@
     function resetForm() {
       form.reset();
       editIdInput.value = '';
+      roleInput.value = 'student';
       attendedInput.checked = true;
       dateTimeInput.value = getCurrentLocalDateTime();
       verifiedDuplicateName = '';
 
-      formTitle.textContent = 'New Student Entry';
+      formTitle.textContent = 'New Entry';
       editingBadge.classList.add('hidden');
       formCard.classList.remove('border-amber-400', 'bg-amber-50/30');
+      nameMatchDropdown.classList.add('hidden');
       duplicateBox.classList.add('hidden');
       cancelBtn.classList.add('hidden');
-      submitBtn.textContent = 'Save Student';
+      submitBtn.textContent = 'Save Entry';
     }
 
     function escapeHtml(str) {
@@ -333,7 +437,6 @@
       }[m]));
     }
 
-    // Initialize default date/time and load table
     dateTimeInput.value = getCurrentLocalDateTime();
     loadStudents();
   </script>

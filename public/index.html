@@ -7,17 +7,59 @@
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-50 min-h-screen py-8 px-4">
-  <div class="max-w-4xl mx-auto">
+  <!-- Password Gate Overlay -->
+  <div id="loginGate" class="fixed inset-0 z-50 bg-amber-950/70 backdrop-blur-xs flex items-center justify-center px-4">
+    <div class="bg-white w-full max-w-sm p-6 rounded-2xl shadow-xl border border-amber-200">
+      <div class="text-center mb-5">
+        <h2 class="text-2xl font-bold text-amber-900">ಮಹಾಭಾರತ ಮಹಾಪರ್ವ</h2>
+        <p class="text-xs text-gray-500 mt-1">Enter portal password to continue</p>
+      </div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="portalPasswordInput" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+          <input
+            type="password"
+            id="portalPasswordInput"
+            required
+            autocomplete="current-password"
+            placeholder="Enter password"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-600"
+          />
+        </div>
+        <p id="loginError" class="hidden text-xs text-red-600 font-medium">Incorrect password. Please try again.</p>
+        <button
+          type="submit"
+          class="w-full py-2 bg-amber-900 text-white font-medium rounded-lg hover:bg-amber-800 transition-colors"
+        >
+          Unlock Portal
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Portal Content -->
+  <div id="portalContent" class="max-w-6xl mx-auto hidden">
     <!-- Programme Heading in Kannada -->
-    <div class="text-center mb-8">
-      <h1 class="text-3xl md:text-4xl font-bold text-amber-900 tracking-wide">
-        ಮಹಾಭಾರತ ಮಹಾಪರ್ವ
-      </h1>
-      <p class="text-sm text-gray-600 mt-1">Student &amp; Staff Attendance Portal</p>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-8">
+      <div class="text-center sm:text-left">
+        <h1 class="text-3xl md:text-4xl font-bold text-amber-900 tracking-wide">
+          ಮಹಾಭಾರತ ಮಹಾಪರ್ವ
+        </h1>
+        <p class="text-sm text-gray-600 mt-1">Student &amp; Staff Attendance Portal</p>
+      </div>
+      <div class="flex justify-center">
+        <button
+          type="button"
+          onclick="lockPortal()"
+          class="px-3 py-1.5 text-xs font-medium text-amber-900 bg-amber-100 hover:bg-amber-200 rounded-lg border border-amber-300"
+        >
+          Lock Portal
+        </button>
+      </div>
     </div>
 
-    <!-- Entry / Edit Form -->
-    <div id="formCard" class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-8 transition-colors">
+    <!-- Single Entry / Edit Form -->
+    <div id="formCard" class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-6 transition-colors">
       <div class="flex justify-between items-center mb-4">
         <h2 id="formTitle" class="text-lg font-semibold text-gray-800">New Entry</h2>
         <span id="editingBadge" class="hidden px-2.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 rounded-full">
@@ -28,7 +70,7 @@
       <form id="studentForm" class="space-y-4">
         <input type="hidden" id="editIdInput" value="" />
 
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           <div class="relative">
             <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
             <input
@@ -42,13 +84,21 @@
             <!-- Live Matching Names Dropdown Box -->
             <div
               id="nameMatchDropdown"
-              class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-amber-300 rounded-lg shadow-lg max-h-56 overflow-y-auto"
+              class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-amber-300 rounded-lg shadow-lg max-h-60 overflow-y-auto"
             >
               <div class="px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-xs font-semibold text-amber-900">
                 Matching Existing Names
               </div>
               <ul id="nameMatchList" class="divide-y divide-gray-100 text-sm"></ul>
             </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Institution</label>
+            <select
+              id="institutionInput"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            ></select>
           </div>
 
           <div>
@@ -89,10 +139,18 @@
           <label for="attendedInput" class="text-sm font-medium text-gray-700">Attended</label>
         </div>
 
-        <!-- Duplicate Confirmation Box on Submit -->
+        <!-- Same-Day Duplicate Blocked Box -->
+        <div id="sameDayBlockBox" class="hidden p-4 bg-red-50 border border-red-300 rounded-lg space-y-2.5">
+          <p class="text-sm font-semibold text-red-900">
+            Duplicate entry on the same day is not allowed! This person already has a record on the selected date:
+          </p>
+          <div id="sameDayExistingCard" class="bg-white p-3 rounded border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm"></div>
+        </div>
+
+        <!-- Other-Day Similar Name Notice Box -->
         <div id="duplicateBox" class="hidden p-4 bg-amber-50 border border-amber-300 rounded-lg space-y-3">
           <p class="text-sm font-semibold text-amber-900">
-            Similar/duplicate name found! Select an existing record to mark as Attended, or click &quot;Add Anyway&quot;:
+            Similar/existing name found on another date (or different details). Update an existing record, or add a new entry for this date:
           </p>
           <ul id="duplicateList" class="space-y-2"></ul>
         </div>
@@ -116,22 +174,170 @@
       </form>
     </div>
 
+    <!-- Bulk Upload Section -->
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-8">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-800">Bulk Entries Upload</h2>
+          <p class="text-xs text-gray-500">
+            Upload a CSV file or paste one name per line (or <code class="bg-gray-100 px-1 rounded">name, role_type, class_name, entry_time, attended, institution_name</code>). Same-day duplicates are never created twice.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Default Institution</label>
+          <select id="bulkInstitutionInput" class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Default Type (for plain names)</label>
+          <select id="bulkRoleInput" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
+            <option value="student" selected>Student</option>
+            <option value="staff">Staff</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Default Class / Dept</label>
+          <input type="text" id="bulkClassInput" placeholder="e.g., BSc CS" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Default Date &amp; Time</label>
+          <input type="datetime-local" id="bulkDateTimeInput" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">If Same-Day Entry Exists</label>
+          <select id="bulkDuplicateAction" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
+            <option value="skip" selected>Skip duplicate</option>
+            <option value="update">Update attendance/time</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label class="block text-xs font-medium text-gray-700 mb-1">Upload CSV File</label>
+          <input
+            type="file"
+            id="bulkCsvFile"
+            accept=".csv,text/csv"
+            class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-gray-300 file:text-xs file:font-medium file:bg-gray-50 hover:file:bg-gray-100"
+          />
+        </div>
+        <div class="flex items-end">
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-gray-700 pb-1">
+            <input type="checkbox" id="bulkAttendedDefault" checked class="h-4 w-4 text-blue-600 rounded" />
+            Mark pasted name-only rows as Attended
+          </label>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-xs font-medium text-gray-700 mb-1">Paste Names or CSV Rows</label>
+        <textarea
+          id="bulkTextarea"
+          rows="4"
+          placeholder="Pratheek&#10;Pratheeksha&#10;or: Rahul, student, II BCom, 2026-12-11T10:30, true, ALVA'S COLLEGE(AUTONOMOUS)"
+          class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+        ></textarea>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          id="previewBulkBtn"
+          class="px-4 py-2 text-sm font-medium bg-amber-100 text-amber-900 border border-amber-300 rounded-lg hover:bg-amber-200"
+        >
+          Preview Rows
+        </button>
+        <button
+          type="button"
+          id="importBulkBtn"
+          class="px-5 py-2 text-sm font-medium bg-emerald-600 text-white rounded-lg hover:bg-emerald-700"
+        >
+          Import Bulk Entries
+        </button>
+        <button
+          type="button"
+          id="clearBulkBtn"
+          class="px-4 py-2 text-sm font-medium bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+        >
+          Clear
+        </button>
+      </div>
+
+      <div id="bulkStatusMsg" class="hidden mt-3 p-3 rounded-lg text-xs font-medium"></div>
+
+      <div id="bulkPreviewWrap" class="hidden mt-4 border border-gray-200 rounded-lg overflow-x-auto max-h-56">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-gray-50 text-gray-600 uppercase border-b">
+              <th class="py-2 px-3">#</th>
+              <th class="py-2 px-3">Name</th>
+              <th class="py-2 px-3">Institution</th>
+              <th class="py-2 px-3">Type</th>
+              <th class="py-2 px-3">Class / Dept</th>
+              <th class="py-2 px-3">Date &amp; Time</th>
+              <th class="py-2 px-3">Attended</th>
+              <th class="py-2 px-3">Same-Day Status</th>
+            </tr>
+          </thead>
+          <tbody id="bulkPreviewBody" class="divide-y divide-gray-100"></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Roster Table -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-      <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-        <h2 class="font-semibold text-gray-800">Recorded Entries</h2>
-        <span id="totalCount" class="text-sm text-gray-500">Total: 0</span>
+      <div class="px-6 py-4 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h2 class="font-semibold text-gray-800">Recorded Entries</h2>
+          <p id="filterSubtitle" class="text-xs text-gray-500 mt-0.5">Showing entries across all dates and institutions</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select
+            id="institutionFilterInput"
+            aria-label="Filter by institution"
+            class="max-w-xs px-2.5 py-1.5 text-xs border border-gray-300 rounded-lg bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">All Institutions</option>
+          </select>
+          <button
+            type="button"
+            id="allDatesBtn"
+            onclick="setDateFilter('')"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg border bg-amber-900 text-white border-amber-900"
+          >
+            All Dates
+          </button>
+          <input
+            type="date"
+            id="dateFilterInput"
+            aria-label="Filter by date"
+            class="px-2.5 py-1 text-xs border border-gray-300 rounded-lg bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <span id="totalCount" class="text-sm font-medium text-gray-600 ml-1">Total: 0</span>
+        </div>
       </div>
+
+      <div id="availableDatesBar" class="hidden px-6 py-2.5 bg-amber-50/60 border-b border-gray-200 flex items-center gap-2 overflow-x-auto text-xs">
+        <span class="font-medium text-amber-900 shrink-0">Days recorded:</span>
+        <div id="availableDatesList" class="flex items-center gap-1.5"></div>
+      </div>
+
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="bg-gray-50 text-gray-600 text-xs uppercase border-b">
-              <th class="py-3 px-6">Name</th>
-              <th class="py-3 px-6">Type</th>
-              <th class="py-3 px-6">Class / Dept</th>
-              <th class="py-3 px-6">Date &amp; Time</th>
-              <th class="py-3 px-6">Status</th>
-              <th class="py-3 px-6 text-right">Action</th>
+              <th class="py-3 px-4">Name</th>
+              <th class="py-3 px-4">Institution</th>
+              <th class="py-3 px-4">Type</th>
+              <th class="py-3 px-4">Class / Dept</th>
+              <th class="py-3 px-4">Date &amp; Day</th>
+              <th class="py-3 px-4">Time</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-4 text-right">Action</th>
             </tr>
           </thead>
           <tbody id="studentTableBody" class="divide-y divide-gray-100 text-sm"></tbody>
@@ -141,28 +347,148 @@
   </div>
 
   <script>
+    const INSTITUTIONS = [
+      "ALVA'S COLLEGE(AUTONOMOUS)",
+      "ALVA'S ENGLISH MEDIUM HIGHER PRIMARY",
+      "ALVA'S CENTRAL SCHOOL",
+      "ALVA'S KANNADA MEDIUM HIGHER PRIMARY SCHOOL",
+      "ALVA'S KANNADA MEDIUM HIGH SCHOOL",
+      "ALVA'S ICSE SCHOOL",
+      "ALVA'S ENGLISH MEDIUM HIGH SCHOOL",
+      "ALVA'S PRE-UNIVERSITY COLLEGE",
+      "ALVA'S COLLEGE OF EDUCATION",
+      "ALVA'S COLLEGE OF PHYSICAL EDUCATION",
+      "ALVA'S COLLEGE OF POST GRADUATE STUDIES & RESEARCH CENTRE",
+      "ALVA'S AYURVEDIC MEDICAL COLLEGE",
+      "ALVA'S HOMEOPATHY MEDICAL COLLEGE",
+      "ALVA'S COLLEGE OF NATUROPATHY & YOGIC SCIENCES",
+      "ALVA'S INSTITUTION OF ENGINEERING & TECHNOLOGY",
+      "ALVA'S COLLEGE OF PHYSIOTHERAPY",
+      "ALVA'S COLLEGE OF NURSING",
+      "ALVA'S COLLEGE OF ALLIED SCIENCES",
+      "ALVA'S COLLEGE OF PHARMACY",
+      "ALVA'S LAW COLLEGE",
+      "ALVA'S INSTITUTION OF AGRICULTURAL SCIENCES & TECHNOLOGY",
+      "ALVA'S INSTITUTION OF MEDICAL SCIENCE & RESEARCH CENTRE",
+      "ALVA'S INSTITUTE OF NURSING"
+    ];
+    const DEFAULT_INSTITUTION = INSTITUTIONS[0];
+
+    const AUTH_STORAGE_KEY = 'mahabharata_portal_auth';
+
+    const loginGate = document.getElementById('loginGate');
+    const loginForm = document.getElementById('loginForm');
+    const portalPasswordInput = document.getElementById('portalPasswordInput');
+    const loginError = document.getElementById('loginError');
+    const portalContent = document.getElementById('portalContent');
+
     const formCard = document.getElementById('formCard');
     const formTitle = document.getElementById('formTitle');
     const editingBadge = document.getElementById('editingBadge');
     const form = document.getElementById('studentForm');
     const editIdInput = document.getElementById('editIdInput');
     const nameInput = document.getElementById('nameInput');
+    const institutionInput = document.getElementById('institutionInput');
     const roleInput = document.getElementById('roleInput');
     const classInput = document.getElementById('classInput');
     const dateTimeInput = document.getElementById('dateTimeInput');
     const attendedInput = document.getElementById('attendedInput');
     const nameMatchDropdown = document.getElementById('nameMatchDropdown');
     const nameMatchList = document.getElementById('nameMatchList');
+    const sameDayBlockBox = document.getElementById('sameDayBlockBox');
+    const sameDayExistingCard = document.getElementById('sameDayExistingCard');
     const duplicateBox = document.getElementById('duplicateBox');
     const duplicateList = document.getElementById('duplicateList');
     const submitBtn = document.getElementById('submitBtn');
     const cancelBtn = document.getElementById('cancelBtn');
+
+    const bulkInstitutionInput = document.getElementById('bulkInstitutionInput');
+    const bulkRoleInput = document.getElementById('bulkRoleInput');
+    const bulkClassInput = document.getElementById('bulkClassInput');
+    const bulkDateTimeInput = document.getElementById('bulkDateTimeInput');
+    const bulkDuplicateAction = document.getElementById('bulkDuplicateAction');
+    const bulkCsvFile = document.getElementById('bulkCsvFile');
+    const bulkAttendedDefault = document.getElementById('bulkAttendedDefault');
+    const bulkTextarea = document.getElementById('bulkTextarea');
+    const previewBulkBtn = document.getElementById('previewBulkBtn');
+    const importBulkBtn = document.getElementById('importBulkBtn');
+    const clearBulkBtn = document.getElementById('clearBulkBtn');
+    const bulkStatusMsg = document.getElementById('bulkStatusMsg');
+    const bulkPreviewWrap = document.getElementById('bulkPreviewWrap');
+    const bulkPreviewBody = document.getElementById('bulkPreviewBody');
+
+    const institutionFilterInput = document.getElementById('institutionFilterInput');
     const tableBody = document.getElementById('studentTableBody');
     const totalCount = document.getElementById('totalCount');
+    const filterSubtitle = document.getElementById('filterSubtitle');
+    const allDatesBtn = document.getElementById('allDatesBtn');
+    const dateFilterInput = document.getElementById('dateFilterInput');
+    const availableDatesBar = document.getElementById('availableDatesBar');
+    const availableDatesList = document.getElementById('availableDatesList');
 
     let allStudents = [];
-    let verifiedDuplicateName = '';
+    let selectedDateFilter = '';
+    let selectedInstitutionFilter = '';
+    let verifiedOtherDayName = '';
     let checkTimer = null;
+
+    function populateInstitutionDropdowns() {
+      const optionsHtml = INSTITUTIONS.map(inst =>
+        `<option value="${escapeAttr(inst)}">${escapeHtml(inst)}</option>`
+      ).join('');
+
+      institutionInput.innerHTML = optionsHtml;
+      bulkInstitutionInput.innerHTML = optionsHtml;
+      institutionInput.value = DEFAULT_INSTITUTION;
+      bulkInstitutionInput.value = DEFAULT_INSTITUTION;
+
+      institutionFilterInput.innerHTML =
+        `<option value="">All Institutions</option>` +
+        INSTITUTIONS.map(inst => `<option value="${escapeAttr(inst)}">${escapeHtml(inst)}</option>`).join('');
+    }
+
+    function getInstitutionName(student) {
+      const val = student && student.institution_name ? String(student.institution_name).trim() : '';
+      return val || DEFAULT_INSTITUTION;
+    }
+
+    function getPortalPassword() {
+      return sessionStorage.getItem(AUTH_STORAGE_KEY) || '';
+    }
+
+    function authHeaders(extra = {}) {
+      return {
+        'x-portal-auth': getPortalPassword(),
+        ...extra
+      };
+    }
+
+    function lockPortal() {
+      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      portalContent.classList.add('hidden');
+      loginGate.classList.remove('hidden');
+      portalPasswordInput.value = '';
+      loginError.classList.add('hidden');
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pw = portalPasswordInput.value;
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pw })
+      });
+      if (!res.ok) {
+        loginError.classList.remove('hidden');
+        return;
+      }
+      sessionStorage.setItem(AUTH_STORAGE_KEY, pw);
+      loginError.classList.add('hidden');
+      loginGate.classList.add('hidden');
+      portalContent.classList.remove('hidden');
+      initPortalAfterAuth();
+    });
 
     function getCurrentLocalDateTime() {
       const now = new Date();
@@ -170,34 +496,163 @@
       return now.toISOString().slice(0, 16);
     }
 
-    function formatDisplayDateTime(dtStr) {
-      if (!dtStr) return '—';
+    function extractDateKey(dtStr) {
+      if (!dtStr) return '';
+      return String(dtStr).trim().slice(0, 10);
+    }
+
+    function formatDatePart(dtStr) {
+      if (!dtStr) return 'No Date';
       const d = new Date(dtStr);
       if (isNaN(d.getTime())) return escapeHtml(dtStr);
-      return d.toLocaleString('en-IN', {
+      return d.toLocaleDateString('en-IN', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
+        weekday: 'short'
+      });
+    }
+
+    function formatTimePart(dtStr) {
+      if (!dtStr) return '—';
+      const d = new Date(dtStr);
+      if (isNaN(d.getTime())) return '—';
+      return d.toLocaleTimeString('en-IN', {
         hour: '2-digit',
         minute: '2-digit',
         hour12: true
       });
     }
 
-    async function loadStudents() {
-      const res = await fetch('/api/students');
-      allStudents = await res.json();
-      totalCount.textContent = `Total: ${allStudents.length}`;
+    function formatFullDateTime(dtStr) {
+      if (!dtStr) return 'No date';
+      return `${formatDatePart(dtStr)} · ${formatTimePart(dtStr)}`;
+    }
 
-      if (allStudents.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-gray-400">No entries recorded yet.</td></tr>`;
+    function findLocalSameDayMatch({ name, class_name, institution_name, role_type, entry_time }) {
+      const n = String(name || '').trim().toLowerCase();
+      const c = String(class_name || '').trim().toLowerCase();
+      const inst = (String(institution_name || '').trim() || DEFAULT_INSTITUTION).toLowerCase();
+      const r = role_type === 'staff' ? 'staff' : 'student';
+      const d = extractDateKey(entry_time);
+      if (!n || !d) return null;
+      return allStudents.find(s =>
+        String(s.name || '').trim().toLowerCase() === n &&
+        String(s.class_name || '').trim().toLowerCase() === c &&
+        getInstitutionName(s).toLowerCase() === inst &&
+        (s.role_type || 'student') === r &&
+        extractDateKey(s.entry_time) === d
+      ) || null;
+    }
+
+    async function loadStudents() {
+      const res = await fetch('/api/students', { headers: authHeaders() });
+      if (res.status === 401) {
+        lockPortal();
+        return;
+      }
+      allStudents = await res.json();
+      renderDatePills();
+      updateFilterSubtitle();
+      renderTable();
+    }
+
+    function renderDatePills() {
+      const baseList = selectedInstitutionFilter
+        ? allStudents.filter(s => getInstitutionName(s).toLowerCase() === selectedInstitutionFilter.toLowerCase())
+        : allStudents;
+
+      const dateCounts = {};
+      for (const s of baseList) {
+        const key = extractDateKey(s.entry_time);
+        if (key) dateCounts[key] = (dateCounts[key] || 0) + 1;
+      }
+
+      const uniqueDates = Object.keys(dateCounts).sort((a, b) => b.localeCompare(a));
+      if (uniqueDates.length === 0) {
+        availableDatesBar.classList.add('hidden');
         return;
       }
 
-      tableBody.innerHTML = allStudents.map(s => `
+      availableDatesBar.classList.remove('hidden');
+      availableDatesList.innerHTML = uniqueDates.map(dateKey => {
+        const isActive = selectedDateFilter === dateKey;
+        const label = formatDatePart(`${dateKey}T00:00`);
+        return `
+          <button
+            type="button"
+            onclick="setDateFilter('${dateKey}')"
+            class="px-2.5 py-1 rounded-full border shrink-0 transition-colors ${
+              isActive
+                ? 'bg-amber-900 text-white border-amber-900 font-medium'
+                : 'bg-white text-gray-700 border-amber-200 hover:bg-amber-100'
+            }"
+          >
+            ${escapeHtml(label)} (${dateCounts[dateKey]})
+          </button>
+        `;
+      }).join('');
+    }
+
+    function updateFilterSubtitle() {
+      const parts = [];
+      parts.push(selectedDateFilter ? `date: ${formatDatePart(`${selectedDateFilter}T00:00`)}` : 'all dates');
+      parts.push(selectedInstitutionFilter ? `institution: ${selectedInstitutionFilter}` : 'all institutions');
+      filterSubtitle.textContent = `Showing entries across ${parts.join(' · ')}`;
+    }
+
+    function setDateFilter(dateKey) {
+      selectedDateFilter = dateKey;
+      dateFilterInput.value = dateKey;
+
+      if (!dateKey) {
+        allDatesBtn.className = 'px-3 py-1.5 text-xs font-medium rounded-lg border bg-amber-900 text-white border-amber-900';
+      } else {
+        allDatesBtn.className = 'px-3 py-1.5 text-xs font-medium rounded-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50';
+      }
+
+      renderDatePills();
+      updateFilterSubtitle();
+      renderTable();
+    }
+
+    dateFilterInput.addEventListener('change', () => setDateFilter(dateFilterInput.value));
+
+    institutionFilterInput.addEventListener('change', () => {
+      selectedInstitutionFilter = institutionFilterInput.value;
+      renderDatePills();
+      updateFilterSubtitle();
+      renderTable();
+    });
+
+    function renderTable() {
+      const filtered = allStudents.filter(s => {
+        const matchesDate = !selectedDateFilter || extractDateKey(s.entry_time) === selectedDateFilter;
+        const matchesInst = !selectedInstitutionFilter || getInstitutionName(s).toLowerCase() === selectedInstitutionFilter.toLowerCase();
+        return matchesDate && matchesInst;
+      });
+
+      const hasFilter = Boolean(selectedDateFilter || selectedInstitutionFilter);
+      totalCount.textContent = hasFilter
+        ? `Showing: ${filtered.length} / ${allStudents.length}`
+        : `Total: ${allStudents.length}`;
+
+      if (filtered.length === 0) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-6 text-center text-gray-400">
+              ${hasFilter ? 'No entries recorded for the selected filter.' : 'No entries recorded yet.'}
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tableBody.innerHTML = filtered.map(s => `
         <tr class="hover:bg-gray-50">
-          <td class="py-3 px-6 font-medium text-gray-900">${escapeHtml(s.name)}</td>
-          <td class="py-3 px-6">
+          <td class="py-3 px-4 font-medium text-gray-900">${escapeHtml(s.name)}</td>
+          <td class="py-3 px-4 text-xs text-gray-700 max-w-xs">${escapeHtml(getInstitutionName(s))}</td>
+          <td class="py-3 px-4">
             <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium capitalize ${
               s.role_type === 'staff'
                 ? 'bg-purple-100 text-purple-800'
@@ -206,16 +661,21 @@
               ${escapeHtml(s.role_type || 'student')}
             </span>
           </td>
-          <td class="py-3 px-6 text-gray-600">${escapeHtml(s.class_name)}</td>
-          <td class="py-3 px-6 text-gray-500 text-xs">${formatDisplayDateTime(s.entry_time)}</td>
-          <td class="py-3 px-6">
+          <td class="py-3 px-4 text-gray-600">${escapeHtml(s.class_name)}</td>
+          <td class="py-3 px-4">
+            <span class="inline-flex px-2.5 py-0.5 rounded-md text-xs font-medium bg-amber-50 text-amber-900 border border-amber-200">
+              ${formatDatePart(s.entry_time)}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-gray-500 text-xs">${formatTimePart(s.entry_time)}</td>
+          <td class="py-3 px-4">
             <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${
               s.attended ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
             }">
               ${s.attended ? 'Attended' : 'Absent'}
             </span>
           </td>
-          <td class="py-3 px-6 text-right">
+          <td class="py-3 px-4 text-right">
             <button
               type="button"
               onclick="startEdit(${s.id})"
@@ -228,12 +688,14 @@
       `).join('');
     }
 
-    // Live check as user types in Name field (e.g. "pratheek" -> shows "Pratheeksha")
     nameInput.addEventListener('input', () => {
       if (!editIdInput.value) {
-        verifiedDuplicateName = '';
+        verifiedOtherDayName = '';
+        sameDayBlockBox.classList.add('hidden');
         duplicateBox.classList.add('hidden');
         cancelBtn.classList.add('hidden');
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
         submitBtn.textContent = 'Save Entry';
       }
 
@@ -245,7 +707,10 @@
       }
 
       checkTimer = setTimeout(async () => {
-        const res = await fetch(`/api/students/check?name=${encodeURIComponent(query)}`);
+        const res = await fetch(`/api/students/check?name=${encodeURIComponent(query)}`, {
+          headers: authHeaders()
+        });
+        if (!res.ok) return;
         const matches = await res.json();
         renderNameDropdown(matches);
       }, 180);
@@ -259,17 +724,15 @@
 
       nameMatchList.innerHTML = matches.map(m => `
         <li class="p-2.5 hover:bg-amber-50 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onclick="selectMatchedName(${m.id})"
-            class="text-left flex-1"
-          >
+          <button type="button" onclick="selectMatchedName(${m.id})" class="text-left flex-1">
             <div class="font-medium text-gray-900">
               ${escapeHtml(m.name)}
               <span class="ml-1 text-xs uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">${escapeHtml(m.role_type || 'student')}</span>
             </div>
+            <div class="text-xs text-gray-600">${escapeHtml(getInstitutionName(m))}</div>
             <div class="text-xs text-gray-500">
               ${escapeHtml(m.class_name)} ·
+              <span class="text-amber-800 font-medium">${formatFullDateTime(m.entry_time)}</span> ·
               <span class="${m.attended ? 'text-green-600 font-medium' : 'text-red-500'}">
                 ${m.attended ? 'Attended' : 'Absent'}
               </span>
@@ -293,11 +756,11 @@
       nameMatchDropdown.classList.add('hidden');
       if (!match) return;
       nameInput.value = match.name;
+      institutionInput.value = getInstitutionName(match);
       roleInput.value = match.role_type || 'student';
       classInput.value = match.class_name;
     }
 
-    // Hide dropdown when clicking outside
     document.addEventListener('click', (e) => {
       if (!nameInput.contains(e.target) && !nameMatchDropdown.contains(e.target)) {
         nameMatchDropdown.classList.add('hidden');
@@ -309,8 +772,14 @@
       if (!student) return;
 
       nameMatchDropdown.classList.add('hidden');
+      sameDayBlockBox.classList.add('hidden');
+      duplicateBox.classList.add('hidden');
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
       editIdInput.value = student.id;
       nameInput.value = student.name;
+      institutionInput.value = getInstitutionName(student);
       roleInput.value = student.role_type || 'student';
       classInput.value = student.class_name;
       dateTimeInput.value = student.entry_time || getCurrentLocalDateTime();
@@ -321,12 +790,41 @@
       formCard.classList.add('border-amber-400', 'bg-amber-50/30');
       submitBtn.textContent = 'Update Record';
       cancelBtn.classList.remove('hidden');
-      duplicateBox.classList.add('hidden');
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     cancelBtn.addEventListener('click', resetForm);
+
+    function showSameDayBlocked(existing) {
+      sameDayExistingCard.innerHTML = `
+        <div>
+          <span class="font-semibold text-gray-900">${escapeHtml(existing.name)}</span>
+          <span class="text-xs uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 ml-1">${escapeHtml(existing.role_type || 'student')}</span>
+          <span class="text-gray-500">(${escapeHtml(existing.class_name)})</span>
+          <div class="text-xs text-gray-600 mt-0.5">${escapeHtml(getInstitutionName(existing))}</div>
+          <div class="text-xs text-gray-500 mt-0.5">
+            Recorded on <span class="font-medium text-gray-800">${formatFullDateTime(existing.entry_time)}</span> ·
+            <span class="${existing.attended ? 'text-green-600 font-medium' : 'text-red-500'}">
+              ${existing.attended ? 'Attended' : 'Absent'}
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="markExistingAttended(${existing.id})"
+          class="px-3 py-1.5 bg-green-600 text-white rounded hover:bg-green-700 text-xs font-medium shrink-0"
+        >
+          Update Existing to Attended
+        </button>
+      `;
+      sameDayBlockBox.classList.remove('hidden');
+      duplicateBox.classList.add('hidden');
+      cancelBtn.classList.remove('hidden');
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      submitBtn.textContent = 'Same-Day Duplicate Blocked';
+    }
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -334,82 +832,115 @@
 
       const editId = editIdInput.value;
       const name = nameInput.value.trim();
+      const institution_name = institutionInput.value || DEFAULT_INSTITUTION;
       const role_type = roleInput.value;
       const class_name = classInput.value.trim();
       const entry_time = dateTimeInput.value;
       const attended = attendedInput.checked;
 
-      if (!name || !class_name) return;
+      if (!name || !class_name || !entry_time) return;
 
       if (editId) {
-        await fetch(`/api/students/${editId}`, {
+        const res = await fetch(`/api/students/${editId}`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, class_name, role_type, attended, entry_time })
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ name, class_name, institution_name, role_type, attended, entry_time })
         });
+        if (res.status === 409) {
+          const data = await res.json();
+          if (data.existing) showSameDayBlocked(data.existing);
+          return;
+        }
         resetForm();
         loadStudents();
         return;
       }
 
-      // Always check for duplicate/similar names before creating a new row
-      if (verifiedDuplicateName.toLowerCase() !== name.toLowerCase()) {
-        const res = await fetch(`/api/students/check?name=${encodeURIComponent(name)}`);
-        const matches = await res.json();
+      const sameDayMatch = findLocalSameDayMatch({ name, class_name, institution_name, role_type, entry_time });
+      if (sameDayMatch) {
+        showSameDayBlocked(sameDayMatch);
+        return;
+      }
 
+      const checkKey = `${name.toLowerCase()}|${institution_name.toLowerCase()}|${extractDateKey(entry_time)}`;
+      if (verifiedOtherDayName !== checkKey) {
+        const res = await fetch(`/api/students/check?name=${encodeURIComponent(name)}`, {
+          headers: authHeaders()
+        });
+        const matches = res.ok ? await res.json() : [];
         if (matches.length > 0) {
-          verifiedDuplicateName = name;
-          showDuplicates(matches);
+          verifiedOtherDayName = checkKey;
+          showOtherDayMatches(matches);
           return;
         }
       }
 
-      await fetch('/api/students', {
+      const createRes = await fetch('/api/students', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, class_name, role_type, attended, entry_time })
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ name, class_name, institution_name, role_type, attended, entry_time })
       });
+
+      if (createRes.status === 409) {
+        const data = await createRes.json();
+        if (data.existing) showSameDayBlocked(data.existing);
+        return;
+      }
+
+      const savedDateKey = extractDateKey(entry_time);
+      if (selectedDateFilter && savedDateKey && selectedDateFilter !== savedDateKey) {
+        setDateFilter(savedDateKey);
+      }
 
       resetForm();
       loadStudents();
     });
 
-    function showDuplicates(matches) {
+    function showOtherDayMatches(matches) {
       duplicateList.innerHTML = matches.map(m => `
-        <li class="flex items-center justify-between bg-white p-3 rounded border border-amber-200 text-sm">
+        <li class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-3 rounded border border-amber-200 text-sm">
           <div>
             <span class="font-semibold text-gray-900">${escapeHtml(m.name)}</span>
             <span class="text-xs uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 ml-1">${escapeHtml(m.role_type || 'student')}</span>
-            <span class="text-gray-500">(${escapeHtml(m.class_name)})</span> —
-            <span class="${m.attended ? 'text-green-600 font-medium' : 'text-red-500'}">
-              ${m.attended ? 'Already Attended' : 'Not Attended'}
-            </span>
+            <span class="text-gray-500">(${escapeHtml(m.class_name)})</span>
+            <div class="text-xs text-gray-600 mt-0.5">${escapeHtml(getInstitutionName(m))}</div>
+            <div class="text-xs text-gray-500 mt-0.5">
+              Existing record: <span class="font-medium text-amber-900">${formatFullDateTime(m.entry_time)}</span> ·
+              <span class="${m.attended ? 'text-green-600 font-medium' : 'text-red-500'}">
+                ${m.attended ? 'Attended' : 'Absent'}
+              </span>
+            </div>
           </div>
           <button
             type="button"
             onclick="markExistingAttended(${m.id})"
-            class="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 text-xs font-medium"
+            class="px-3 py-1.5 bg-green-600 text-white rounded hover:bg-green-700 text-xs font-medium shrink-0"
           >
-            Mark Attended
+            Update Existing to Attended
           </button>
         </li>
       `).join('');
 
+      sameDayBlockBox.classList.add('hidden');
       duplicateBox.classList.remove('hidden');
       cancelBtn.classList.remove('hidden');
-      submitBtn.textContent = 'Add Anyway as New Entry';
+      submitBtn.textContent = 'Add New Entry for Selected Date';
     }
 
     async function markExistingAttended(id) {
       nameMatchDropdown.classList.add('hidden');
+      const entry_time = dateTimeInput.value;
       await fetch(`/api/students/${id}/attend`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          attended: true,
-          entry_time: dateTimeInput.value
-        })
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ attended: true, entry_time })
       });
+
+      const savedDateKey = extractDateKey(entry_time);
+      if (selectedDateFilter && savedDateKey && selectedDateFilter !== savedDateKey) {
+        setDateFilter(savedDateKey);
+      }
+
       resetForm();
       loadStudents();
     }
@@ -417,18 +948,193 @@
     function resetForm() {
       form.reset();
       editIdInput.value = '';
+      institutionInput.value = DEFAULT_INSTITUTION;
       roleInput.value = 'student';
       attendedInput.checked = true;
       dateTimeInput.value = getCurrentLocalDateTime();
-      verifiedDuplicateName = '';
+      verifiedOtherDayName = '';
 
       formTitle.textContent = 'New Entry';
       editingBadge.classList.add('hidden');
       formCard.classList.remove('border-amber-400', 'bg-amber-50/30');
       nameMatchDropdown.classList.add('hidden');
+      sameDayBlockBox.classList.add('hidden');
       duplicateBox.classList.add('hidden');
       cancelBtn.classList.add('hidden');
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
       submitBtn.textContent = 'Save Entry';
+    }
+
+    // --- Bulk Upload Logic ---
+    function parseCsvLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function parseBooleanFlag(val, fallback) {
+      if (val === undefined || val === '') return fallback;
+      const v = String(val).trim().toLowerCase();
+      if (['true', '1', 'yes', 'y', 'attended', 'present'].includes(v)) return true;
+      if (['false', '0', 'no', 'n', 'absent'].includes(v)) return false;
+      return fallback;
+    }
+
+    function buildBulkEntries() {
+      const defaultInstitution = bulkInstitutionInput.value || DEFAULT_INSTITUTION;
+      const defaultRole = bulkRoleInput.value === 'staff' ? 'staff' : 'student';
+      const defaultClass = bulkClassInput.value.trim();
+      const defaultTime = bulkDateTimeInput.value || getCurrentLocalDateTime();
+      const defaultAttended = bulkAttendedDefault.checked;
+
+      const rawLines = bulkTextarea.value
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean);
+
+      if (rawLines.length === 0) return [];
+
+      const startIndex = rawLines[0].toLowerCase().startsWith('name,') ? 1 : 0;
+      const parsed = [];
+
+      for (let i = startIndex; i < rawLines.length; i++) {
+        const cols = parseCsvLine(rawLines[i]);
+        if (cols.length === 1) {
+          parsed.push({
+            name: cols[0],
+            institution_name: defaultInstitution,
+            role_type: defaultRole,
+            class_name: defaultClass,
+            entry_time: defaultTime,
+            attended: defaultAttended
+          });
+        } else {
+          const [name, roleRaw, classRaw, timeRaw, attendedRaw, instRaw] = cols;
+          const cleanRole = String(roleRaw || '').toLowerCase() === 'staff' ? 'staff' : 'student';
+          parsed.push({
+            name: name || '',
+            institution_name: (instRaw || '').trim() || defaultInstitution,
+            role_type: roleRaw ? cleanRole : defaultRole,
+            class_name: (classRaw || '').trim() || defaultClass,
+            entry_time: (timeRaw || '').trim() || defaultTime,
+            attended: parseBooleanFlag(attendedRaw, defaultAttended)
+          });
+        }
+      }
+
+      return parsed;
+    }
+
+    bulkCsvFile.addEventListener('change', async () => {
+      const file = bulkCsvFile.files && bulkCsvFile.files[0];
+      if (!file) return;
+      const text = await file.text();
+      bulkTextarea.value = text.trim();
+      renderBulkPreview();
+    });
+
+    function renderBulkPreview() {
+      const entries = buildBulkEntries();
+      if (entries.length === 0) {
+        bulkPreviewWrap.classList.add('hidden');
+        return;
+      }
+
+      const seenInBatch = new Set();
+
+      bulkPreviewBody.innerHTML = entries.map((e, idx) => {
+        const batchKey = `${e.name.toLowerCase()}|${e.institution_name.toLowerCase()}|${e.class_name.toLowerCase()}|${e.role_type}|${extractDateKey(e.entry_time)}`;
+        const isBatchDup = seenInBatch.has(batchKey);
+        seenInBatch.add(batchKey);
+
+        const existingDb = findLocalSameDayMatch(e);
+        let statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">New</span>`;
+        if (!e.name || !e.class_name || !e.entry_time) {
+          statusBadge = `<span class="px-2 py-0.5 rounded bg-red-100 text-red-800 font-medium">Missing field</span>`;
+        } else if (existingDb) {
+          statusBadge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-medium">Exists on day (${bulkDuplicateAction.value})</span>`;
+        } else if (isBatchDup) {
+          statusBadge = `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-medium">Duplicate in batch (${bulkDuplicateAction.value})</span>`;
+        }
+
+        return `
+          <tr>
+            <td class="py-2 px-3 text-gray-500">${idx + 1}</td>
+            <td class="py-2 px-3 font-medium text-gray-900">${escapeHtml(e.name || '—')}</td>
+            <td class="py-2 px-3 text-gray-700">${escapeHtml(e.institution_name)}</td>
+            <td class="py-2 px-3 capitalize">${escapeHtml(e.role_type)}</td>
+            <td class="py-2 px-3 text-gray-600">${escapeHtml(e.class_name || '—')}</td>
+            <td class="py-2 px-3 text-gray-500">${formatFullDateTime(e.entry_time)}</td>
+            <td class="py-2 px-3">${e.attended ? 'Yes' : 'No'}</td>
+            <td class="py-2 px-3">${statusBadge}</td>
+          </tr>
+        `;
+      }).join('');
+
+      bulkPreviewWrap.classList.remove('hidden');
+    }
+
+    previewBulkBtn.addEventListener('click', renderBulkPreview);
+
+    importBulkBtn.addEventListener('click', async () => {
+      const entries = buildBulkEntries();
+      if (entries.length === 0) {
+        showBulkStatus('Please upload a CSV file or paste at least one entry.', 'error');
+        return;
+      }
+
+      renderBulkPreview();
+
+      const res = await fetch('/api/students/bulk', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          entries,
+          onDuplicate: bulkDuplicateAction.value
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        showBulkStatus(data.error || 'Bulk import failed.', 'error');
+        return;
+      }
+
+      const msg = `Imported: ${data.added} added, ${data.updated} updated, ${data.skipped} skipped same-day duplicates` +
+        (data.errors && data.errors.length ? ` (${data.errors.length} invalid rows skipped)` : '');
+      showBulkStatus(msg, 'success');
+      await loadStudents();
+    });
+
+    clearBulkBtn.addEventListener('click', () => {
+      bulkTextarea.value = '';
+      bulkCsvFile.value = '';
+      bulkPreviewWrap.classList.add('hidden');
+      bulkStatusMsg.classList.add('hidden');
+    });
+
+    function showBulkStatus(text, type) {
+      bulkStatusMsg.textContent = text;
+      bulkStatusMsg.className = `mt-3 p-3 rounded-lg text-xs font-medium ${
+        type === 'success'
+          ? 'bg-emerald-50 text-emerald-900 border border-emerald-200'
+          : 'bg-red-50 text-red-900 border border-red-200'
+      }`;
+      bulkStatusMsg.classList.remove('hidden');
     }
 
     function escapeHtml(str) {
@@ -437,8 +1143,35 @@
       }[m]));
     }
 
-    dateTimeInput.value = getCurrentLocalDateTime();
-    loadStudents();
+    function escapeAttr(str) {
+      return String(str).replace(/["']/g, m => (m === '"' ? '&quot;' : '&#39;'));
+    }
+
+    populateInstitutionDropdowns();
+
+    function initPortalAfterAuth() {
+      const nowLocal = getCurrentLocalDateTime();
+      if (!dateTimeInput.value) dateTimeInput.value = nowLocal;
+      if (!bulkDateTimeInput.value) bulkDateTimeInput.value = nowLocal;
+      loadStudents();
+    }
+
+    (async () => {
+      const savedPw = getPortalPassword();
+      if (!savedPw) return;
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: savedPw })
+      });
+      if (res.ok) {
+        loginGate.classList.add('hidden');
+        portalContent.classList.remove('hidden');
+        initPortalAfterAuth();
+      } else {
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      }
+    })();
   </script>
 </body>
 </html>

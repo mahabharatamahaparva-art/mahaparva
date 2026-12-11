@@ -7,9 +7,48 @@
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-50 min-h-screen py-8 px-4">
-  <div class="max-w-4xl mx-auto">
+  <!-- Password Lock Screen -->
+  <div id="lockScreen" class="min-h-[80vh] flex items-center justify-center">
+    <div class="w-full max-w-sm bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+      <div class="text-center mb-5">
+        <h1 class="text-2xl font-bold text-amber-900">ಮಹಾಭಾರತ ಮಹಾಪರ್ವ</h1>
+        <p class="text-xs text-gray-500 mt-1">Enter access password to continue</p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+          <input
+            type="password"
+            id="passwordInput"
+            required
+            placeholder="Enter password"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+        <p id="loginError" class="hidden text-xs text-red-600 font-medium"></p>
+        <button
+          type="submit"
+          id="loginBtn"
+          class="w-full py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700"
+        >
+          Unlock
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Protected App -->
+  <div id="appContent" class="hidden max-w-4xl mx-auto">
     <!-- Programme Heading in Kannada -->
-    <div class="text-center mb-8">
+    <div class="relative text-center mb-8">
+      <button
+        type="button"
+        id="lockBtn"
+        class="hidden sm:inline-flex items-center px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 sm:absolute sm:right-0 sm:top-1"
+      >
+        Lock Portal
+      </button>
       <h1 class="text-3xl md:text-4xl font-bold text-amber-900 tracking-wide">
         ಮಹಾಭಾರತ ಮಹಾಪರ್ವ
       </h1>
@@ -141,6 +180,16 @@
   </div>
 
   <script>
+    const TOKEN_KEY = 'mahabharatha_auth_token';
+
+    const lockScreen = document.getElementById('lockScreen');
+    const appContent = document.getElementById('appContent');
+    const loginForm = document.getElementById('loginForm');
+    const passwordInput = document.getElementById('passwordInput');
+    const loginError = document.getElementById('loginError');
+    const loginBtn = document.getElementById('loginBtn');
+    const lockBtn = document.getElementById('lockBtn');
+
     const formCard = document.getElementById('formCard');
     const formTitle = document.getElementById('formTitle');
     const editingBadge = document.getElementById('editingBadge');
@@ -164,6 +213,83 @@
     let verifiedDuplicateName = '';
     let checkTimer = null;
 
+    function getToken() {
+      return sessionStorage.getItem(TOKEN_KEY) || '';
+    }
+
+    function setToken(token) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+    }
+
+    function clearToken() {
+      sessionStorage.removeItem(TOKEN_KEY);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      const token = getToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        clearToken();
+        showLockScreen();
+        throw new Error('Unauthorized');
+      }
+      return res;
+    }
+
+    function showLockScreen() {
+      appContent.classList.add('hidden');
+      lockScreen.classList.remove('hidden');
+      passwordInput.value = '';
+      passwordInput.focus();
+    }
+
+    function showApp() {
+      lockScreen.classList.add('hidden');
+      appContent.classList.remove('hidden');
+      dateTimeInput.value = getCurrentLocalDateTime();
+      loadStudents();
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginError.classList.add('hidden');
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Checking...';
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: passwordInput.value })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          loginError.textContent = data.error || 'Invalid password';
+          loginError.classList.remove('hidden');
+          return;
+        }
+
+        setToken(data.token);
+        showApp();
+      } catch {
+        loginError.textContent = 'Unable to verify password';
+        loginError.classList.remove('hidden');
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Unlock';
+      }
+    });
+
+    lockBtn.addEventListener('click', () => {
+      clearToken();
+      showLockScreen();
+    });
+
     function getCurrentLocalDateTime() {
       const now = new Date();
       now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
@@ -185,7 +311,7 @@
     }
 
     async function loadStudents() {
-      const res = await fetch('/api/students');
+      const res = await apiFetch('/api/students');
       allStudents = await res.json();
       totalCount.textContent = `Total: ${allStudents.length}`;
 
@@ -228,7 +354,6 @@
       `).join('');
     }
 
-    // Live check as user types in Name field (e.g. "pratheek" -> shows "Pratheeksha")
     nameInput.addEventListener('input', () => {
       if (!editIdInput.value) {
         verifiedDuplicateName = '';
@@ -245,7 +370,7 @@
       }
 
       checkTimer = setTimeout(async () => {
-        const res = await fetch(`/api/students/check?name=${encodeURIComponent(query)}`);
+        const res = await apiFetch(`/api/students/check?name=${encodeURIComponent(query)}`);
         const matches = await res.json();
         renderNameDropdown(matches);
       }, 180);
@@ -297,7 +422,6 @@
       classInput.value = match.class_name;
     }
 
-    // Hide dropdown when clicking outside
     document.addEventListener('click', (e) => {
       if (!nameInput.contains(e.target) && !nameMatchDropdown.contains(e.target)) {
         nameMatchDropdown.classList.add('hidden');
@@ -342,7 +466,7 @@
       if (!name || !class_name) return;
 
       if (editId) {
-        await fetch(`/api/students/${editId}`, {
+        await apiFetch(`/api/students/${editId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, class_name, role_type, attended, entry_time })
@@ -352,9 +476,8 @@
         return;
       }
 
-      // Always check for duplicate/similar names before creating a new row
       if (verifiedDuplicateName.toLowerCase() !== name.toLowerCase()) {
-        const res = await fetch(`/api/students/check?name=${encodeURIComponent(name)}`);
+        const res = await apiFetch(`/api/students/check?name=${encodeURIComponent(name)}`);
         const matches = await res.json();
 
         if (matches.length > 0) {
@@ -364,7 +487,7 @@
         }
       }
 
-      await fetch('/api/students', {
+      await apiFetch('/api/students', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, class_name, role_type, attended, entry_time })
@@ -402,7 +525,7 @@
 
     async function markExistingAttended(id) {
       nameMatchDropdown.classList.add('hidden');
-      await fetch(`/api/students/${id}/attend`, {
+      await apiFetch(`/api/students/${id}/attend`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -437,8 +560,12 @@
       }[m]));
     }
 
-    dateTimeInput.value = getCurrentLocalDateTime();
-    loadStudents();
+    // Check if already unlocked in this browser tab session
+    if (getToken()) {
+      loadStudents().then(showApp).catch(showLockScreen);
+    } else {
+      showLockScreen();
+    }
   </script>
 </body>
 </html>

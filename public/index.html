@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Attendance Entry</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen py-10 px-4">
+  <div class="max-w-3xl mx-auto">
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">Student Attendance Entry</h1>
+
+    <!-- Entry Form -->
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mb-8">
+      <form id="studentForm" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Student Name</label>
+            <input
+              type="text"
+              id="nameInput"
+              required
+              placeholder="e.g., Rahul Sharma"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Class</label>
+            <input
+              type="text"
+              id="classInput"
+              required
+              placeholder="e.g., BSc CS or 10-A"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="attendedInput" type="checkbox" checked class="h-4 w-4 text-blue-600 rounded" />
+          <label for="attendedInput" class="text-sm font-medium text-gray-700">Attended</label>
+        </div>
+
+        <!-- Duplicate Alert Box -->
+        <div id="duplicateBox" class="hidden p-4 bg-amber-50 border border-amber-300 rounded-lg space-y-3">
+          <p class="text-sm font-semibold text-amber-900">
+            Duplicate name found! Select an existing record to mark as Attended, or click "Add Anyway":
+          </p>
+          <ul id="duplicateList" class="space-y-2"></ul>
+        </div>
+
+        <div class="flex gap-3">
+          <button
+            type="submit"
+            id="submitBtn"
+            class="px-5 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700"
+          >
+            Save Student
+          </button>
+          <button
+            type="button"
+            id="cancelBtn"
+            class="hidden px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Roster Table -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+        <h2 class="font-semibold text-gray-800">Recorded Students</h2>
+        <span id="totalCount" class="text-sm text-gray-500">Total: 0</span>
+      </div>
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-gray-50 text-gray-600 text-xs uppercase border-b">
+            <th class="py-3 px-6">Name</th>
+            <th class="py-3 px-6">Class</th>
+            <th class="py-3 px-6">Status</th>
+          </tr>
+        </thead>
+        <tbody id="studentTableBody" class="divide-y divide-gray-100 text-sm"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('studentForm');
+    const nameInput = document.getElementById('nameInput');
+    const classInput = document.getElementById('classInput');
+    const attendedInput = document.getElementById('attendedInput');
+    const duplicateBox = document.getElementById('duplicateBox');
+    const duplicateList = document.getElementById('duplicateList');
+    const submitBtn = document.getElementById('submitBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const tableBody = document.getElementById('studentTableBody');
+    const totalCount = document.getElementById('totalCount');
+
+    let verifiedDuplicateName = '';
+
+    // Load all students into table
+    async function loadStudents() {
+      const res = await fetch('/api/students');
+      const students = await res.json();
+      totalCount.textContent = `Total: ${students.length}`;
+
+      if (students.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="3" class="py-6 text-center text-gray-400">No students entered yet.</td></tr>`;
+        return;
+      }
+
+      tableBody.innerHTML = students.map(s => `
+        <tr class="hover:bg-gray-50">
+          <td class="py-3 px-6 font-medium text-gray-900">${escapeHtml(s.name)}</td>
+          <td class="py-3 px-6 text-gray-600">${escapeHtml(s.class_name)}</td>
+          <td class="py-3 px-6">
+            <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${
+              s.attended ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+            }">
+              ${s.attended ? 'Attended' : 'Absent'}
+            </span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // Reset duplicate warning if user edits the name
+    nameInput.addEventListener('input', () => {
+      verifiedDuplicateName = '';
+      duplicateBox.classList.add('hidden');
+      cancelBtn.classList.add('hidden');
+      submitBtn.textContent = 'Save Student';
+    });
+
+    cancelBtn.addEventListener('click', resetForm);
+
+    // Handle form submission
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      const class_name = classInput.value.trim();
+      const attended = attendedInput.checked;
+
+      if (!name || !class_name) return;
+
+      // Check for duplicates if we haven't already warned for this exact name
+      if (verifiedDuplicateName.toLowerCase() !== name.toLowerCase()) {
+        const res = await fetch(`/api/students/check?name=${encodeURIComponent(name)}`);
+        const matches = await res.json();
+
+        if (matches.length > 0) {
+          verifiedDuplicateName = name;
+          showDuplicates(matches);
+          return;
+        }
+      }
+
+      // Add new student
+      await fetch('/api/students', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, class_name, attended })
+      });
+
+      resetForm();
+      loadStudents();
+    });
+
+    function showDuplicates(matches) {
+      duplicateList.innerHTML = matches.map(m => `
+        <li class="flex items-center justify-between bg-white p-3 rounded border border-amber-200 text-sm">
+          <div>
+            <span class="font-semibold text-gray-900">${escapeHtml(m.name)}</span>
+            <span class="text-gray-500">(${escapeHtml(m.class_name)})</span> —
+            <span class="${m.attended ? 'text-green-600 font-medium' : 'text-red-500'}">
+              ${m.attended ? 'Already Attended' : 'Not Attended'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onclick="markExistingAttended(${m.id})"
+            class="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 text-xs font-medium"
+          >
+            Mark Attended
+          </button>
+        </li>
+      `).join('');
+
+      duplicateBox.classList.remove('hidden');
+      cancelBtn.classList.remove('hidden');
+      submitBtn.textContent = 'Add Anyway as New Student';
+    }
+
+    async function markExistingAttended(id) {
+      await fetch(`/api/students/${id}/attend`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ attended: true })
+      });
+      resetForm();
+      loadStudents();
+    }
+
+    function resetForm() {
+      form.reset();
+      attendedInput.checked = true;
+      verifiedDuplicateName = '';
+      duplicateBox.classList.add('hidden');
+      cancelBtn.classList.add('hidden');
+      submitBtn.textContent = 'Save Student';
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    loadStudents();
+  </script>
+</body>
+</html>
